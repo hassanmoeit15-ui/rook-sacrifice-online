@@ -1,5 +1,13 @@
 # Rook Sacrifice — Online Edition
 
+## War update
+- Lobby modes (up to 8 players with bots): War (teams), Free for all, Capture the flag, Zombie infection, King of the hill. Code is in src/arena.js.
+- War against bots (main menu) works offline with no friends.
+- More (src/arena2.js): Gun game, Zombie horde co-op (5 waves), Boss fight co-op, grenades (B, 2 per life), power-ups (speed, shield, double damage), kill streaks.
+- Not war (src/arena3.js): Car race (3 laps, nitro = Run, yellow boost pads), Football, Hot potato bomb.
+- Weapons: pistol, shotgun, rifle (hold to fire), sniper (C or the top button). New Battlefield map.
+- Mic: falls back to simpler settings, can be retried from the mic button, shows the error name. Test microphone button in the Online screen.
+
 Everything in Version 15, plus online co-op for 2 to 4 players (WebRTC through PeerJS 1.5.5, MIT, src/PEERJS-LICENSE).
 
 **Play online:** Online → name → Create Room (share the 4-letter code) or type a code and Join → Ready → the host presses Start.

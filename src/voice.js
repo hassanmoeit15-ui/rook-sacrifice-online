@@ -7,17 +7,39 @@ function impulse(sec) {
   for (let c = 0; c < 2; c++) { const d = b.getChannelData(c); for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, 2.5); }
   return b;
 }
+const micError = e => e.name === 'Error' ? e.message : e.name;
+async function openMic() {
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) throw new Error('NoMicAPI');
+  try { return await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } }); }
+  catch (e) { if (e.name === 'NotAllowedError') throw e; return navigator.mediaDevices.getUserMedia({ audio: true }); }
+}
+// try the microphone again without leaving the room
+async function retryMic(v) {
+  if (v.asking) return;
+  v.asking = true;
+  try {
+    const s = await openMic();
+    if (V !== v) return s.getTracks().forEach(t => t.stop());
+    micOn = true; v.real = true; v.stream = s; v.error = ''; v.ready = Promise.resolve(s);
+    v.meter = ac.createAnalyser(); v.meter.fftSize = 512; ac.createMediaStreamSource(s).connect(v.meter);
+    Object.keys(v.links).forEach(unwire); netMsg(''); drawMic(); voiceSync();
+    // the side that normally waits for the call has to call now, to replace its silent stream
+    for (const id of Object.keys(net.players)) if (id !== net.me && !net.players[id].bot && net.me < id) wire(net.peer.call(peerOf(id), s));
+  } catch (e) { netMsg(`Microphone problem: ${micError(e)}. Tap the mic button to try again.`); }
+  finally { v.asking = false; }
+}
+// phones keep audio asleep until a touch
+addEventListener('pointerdown', () => { if (ac && ac.state === 'suspended' && state !== 'pause') ac.resume(); }, true);
 function voiceStart() {
   if (V || !ac) return V;
   const v = V = { links: {}, level: 0, sent: 0, real: false, reverb: ac.createConvolver(), out: ac.createGain() };
   v.reverb.buffer = impulse(1.8); v.reverb.connect(v.out); v.out.connect(ac.destination);
   const silent = () => ac.createMediaStreamDestination().stream;
-  const ask = navigator.mediaDevices && navigator.mediaDevices.getUserMedia ? navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } }) : Promise.reject();
-  v.ready = ask.then(s => {
+  v.ready = openMic().then(s => {
     if (V !== v) { s.getTracks().forEach(t => t.stop()); return s; }
     v.real = true; v.stream = s; v.meter = ac.createAnalyser(); v.meter.fftSize = 512; ac.createMediaStreamSource(s).connect(v.meter);
     s.getAudioTracks().forEach(t => t.enabled = micOn); drawMic(); return s;
-  }).catch(() => { v.stream = silent(); netMsg('Microphone not allowed. You can still hear your friends.'); drawMic(); return v.stream; });
+  }).catch(e => { v.stream = silent(); v.error = micError(e); netMsg(`Microphone problem: ${v.error}. Tap the mic button to try again.`); drawMic(); return v.stream; });
   return v;
 }
 function wire(call) {
@@ -44,12 +66,12 @@ function unwire(id) {
   l.call.close();
 }
 function voiceSync() {
-  if (!net || !net.players[net.me] || !voiceStart()) return;
+  if (!net || net.solo || !net.players[net.me] || !voiceStart()) return;
   const v = V;
   v.ready.then(stream => {
     if (V !== v || !net) return;
     for (const id of Object.keys(v.links)) if (!net.players[id]) unwire(id);
-    for (const id of Object.keys(net.players)) if (id !== net.me && !v.links[id] && net.me > id) wire(net.peer.call(peerOf(id), stream));  // one side calls
+    for (const id of Object.keys(net.players)) if (id !== net.me && !net.players[id].bot && !v.links[id] && net.me > id) wire(net.peer.call(peerOf(id), stream));  // one side calls
   });
 }
 function voiceStop() {
@@ -141,11 +163,13 @@ function drawMic() {
   $('lobbyMic').textContent = off ? 'Mic: off' : 'Mic: on';
 }
 function toggleMic() {
+  if (V && !V.real && V.error) return retryMic(V);
   micOn = !micOn;
   if (V && V.real) V.stream.getAudioTracks().forEach(t => t.enabled = micOn);
   drawMic();
 }
 tap('oMic', toggleMic); $('lobbyMic').onclick = toggleMic;
 addEventListener('keydown', e => { if (e.code === 'KeyV' && !e.repeat && net && document.activeElement.tagName !== 'INPUT') toggleMic(); });
-Object.assign(AR, { 'Mic: on': 'المايك: شغال', 'Mic: off': 'المايك: مقفول', 'mic': 'مايك', 'He heard your voice...': 'سمع صوتك...', 'He heard you inside the locker!': 'سمعك وإنت جوه الدولاب!', 'Microphone not allowed. You can still hear your friends.': 'المايك مش مسموح. لسه هتسمع صحابك.' });
+Object.assign(AR, { 'Mic: on': 'المايك: شغال', 'Mic: off': 'المايك: مقفول', 'mic': 'مايك', 'He heard your voice...': 'سمع صوتك...', 'He heard you inside the locker!': 'سمعك وإنت جوه الدولاب!', });
+AR_RULES.push([/^Microphone problem: (.*)\. Tap the mic button to try again\.$/, m => `مشكلة في المايك (${m[1]}). اتأكد إن إذن المايك مفعّل للتطبيق، ودوس على زرار المايك تاني.`]);
 window.__voice = () => V;

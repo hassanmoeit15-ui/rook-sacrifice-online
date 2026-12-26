@@ -1,5 +1,5 @@
 // ========== online co-op (up to 4). The host's device runs the monster and the rules. ==========
-const MAXP = 4, ON_N = 25, ON_SHEETS = 10;
+const MAXP = 8, ON_N = 25, ON_SHEETS = 10;
 let net = null;  // { peer, host, conns, conn, code, me, players: {id: info} }
 const HOODIES = [0xb3202c, 0x1f5fbf, 0x2f8f46, 0xd19a1a, 0x7a3db8, 0x222228, 0xd8d8d8, 0xe0609a];
 const TONES = [0xf1c7a3, 0xd49a6a, 0xa86b45, 0x6d4530, 0x9ab09a, 0xb9b4ad];
@@ -236,7 +236,7 @@ function startWorld(m) {
   Math.random = realRandom;
   const ids = Object.keys(m.players).sort();
   G = { ff: m.ff, p: {}, t: 0, sent: 0, plateDone: false, over: false, stun: 0, hurtM: 0, banish: 0, monsterGrace: 8 };
-  const offsets = [[0, 0], [0.7, 0], [0, 0.7], [0.7, 0.7]];
+  const offsets = ids.map((_, i) => [(i % 3) * 0.55, (i / 3 | 0) * 0.55]);
   ids.forEach((id, i) => {
     const x = center(1) + offsets[i][0] - 0.35, z = center(1) + offsets[i][1] - 0.35;
     G.p[id] = { x, z, yaw: 0, hp: 100, down: 0, dead: false, out: false, hidden: false, light: true, run: false };
@@ -551,7 +551,7 @@ function onlineFrame(dt) {
   if (!P.down && !me.out && !busy) updatePlayer(dt); else { P.time += dt; P.running = false; }
   if (busy) P.running = false;
   Object.assign(me, { x: P.x, z: P.z, yaw: P.yaw, hidden: !!P.hidden, light: P.light && P.bat > 0, run: !!P.running });
-  if (!net.host && (P.posT = (P.posT || 0) - dt) <= 0) { P.posT = 0.07; send({ t: 'pos', x: me.x, z: me.z, yaw: me.yaw, hidden: me.hidden, light: me.light, run: me.run }); }
+  if (!net.host && (P.posT = (P.posT || 0) - dt) <= 0) { P.posT = 0.07; send({ t: 'pos', x: me.x, z: me.z, yaw: me.yaw, hidden: me.hidden, light: me.light, run: me.run, life: P.life }); }
   if (net.host) hostTick(dt);
   if (!G) return;
   // monster on screen
@@ -627,7 +627,7 @@ AR_RULES.push(
 let useHeld = false;
 TROPHIES.team = ['Team Player', 'Win an online match'];
 $('onlineBtn').onclick = () => { audioInit(); $('pname').value = skin.name; netMsg(typeof Peer === 'undefined' ? 'Online is not available here.' : ''); show('online'); };
-$('hostBtn').onclick = createRoom; $('joinBtn').onclick = joinRoom; $('readyBtn').onclick = toggleReady; $('goBtn').onclick = hostStart;
+$('hostBtn').onclick = createRoom; $('joinBtn').onclick = joinRoom; $('readyBtn').onclick = toggleReady; $('goBtn').onclick = () => hostStart();
 $('skinBtn').onclick = () => { myName(); openSkin(); }; $('lobbySkin').onclick = openSkin; $('skinDone').onclick = closeSkin;
 $('leaveBtn').onclick = () => { leaveRoom(); netMsg(''); };
 $('onlineBack').onclick = () => { if (net) leaveRoom(); state = 'menu'; show('menu'); showBest(); };
@@ -636,7 +636,7 @@ const toggleOmenu = () => { if (!G) return; const m = $('omenu'), open = m.style
 $('oResume').onclick = toggleOmenu; $('oLeave').onclick = () => { leaveRoom(); netMsg(''); };
 $('oSound').onclick = () => toggleMute();
 $('padClose').onclick = () => { closePad(); lock(); };
-tap('oFire', fire); tap('oReload', reload); tap('oPing', ping); tap('oHeal', heal); tap('oMenu', toggleOmenu);
+tap('oFire', () => fire()); tap('oReload', () => reload()); tap('oPing', ping); tap('oHeal', heal); tap('oMenu', toggleOmenu);
 tap('oUse', () => { useHeld = true; onlineUse(); }); ['pointerup', 'pointercancel', 'pointerleave'].forEach(n => $('oUse').addEventListener(n, () => useHeld = false));
 tap('oRun', () => { running = !running; $('oRun').classList.toggle('held', running); });
 tap('oLight', () => { if (G && !P.down) { P.light = !P.light; tone(300, 0.05, 0.3, 'square'); } });
