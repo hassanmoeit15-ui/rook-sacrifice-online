@@ -3953,6 +3953,31 @@ AR_RULES.push(
   [/^(.*) got bonked!$/, m => `${m[1]} اتضرب بالشبشب!`], [/^(.*) was caught!$/, m => `${m[1]} اتمسك!`], [/^(.*) is the monster\. HIDE!$/, m => `${m[1]} هو الوحش. استخبوا!`],
   [/^Ghost (.*): BOO!$/, m => `شبح ${m[1]}: بخ!`], [/^Ghost (.*): he is THERE!$/, m => `شبح ${m[1]}: هو هناك!`]);
 translateNode(document.body);
+
+// ---------- fit small phone screens ----------
+document.head.insertAdjacentHTML('beforeend', `<style>
+#skinbox{justify-content:safe center;overscroll-behavior:contain;padding:6px 0}
+.t{opacity:1;border-color:#ff4a55}
+#otouch .t span,#funbar button{font-size:13px;font-weight:bold;color:#fff;text-shadow:0 0 3px #000}
+#funbar button{background:#4a0d12e6;border:1px solid #ff4a55}
+#skinbox>*{flex-shrink:0}
+@media(max-height:500px){
+.screen{gap:6px;padding:8px}
+#touch .t span{font-size:12px}
+.screen h1{font-size:30px}.screen h2{font-size:22px}
+.screen p{line-height:1.3;font-size:13px}
+.screen button{padding:7px 14px;min-width:160px;font-size:15px}
+.screen label{font-size:14px}
+#skinRows div{margin-bottom:3px;padding:2px;font-size:12px}
+#skinbox button{padding:4px 8px;font-size:14px}
+}
+</style>`);
+// the game blocks finger scrolling everywhere else; the skin list has to scroll
+$('skinbox').addEventListener('touchmove', e => e.stopPropagation(), { passive: true });
+// buttons never take more than their share of a short screen
+const fitBase = applyCfg;
+applyCfg = function () { fitBase(); document.documentElement.style.setProperty('--b', Math.round(Math.min(cfg.bsize, Math.max(44, innerHeight * 0.155))) + 'px'); };
+addEventListener('resize', applyCfg);
 applyVolume(); applyLayout();
 applySkins();
 applyLanguage();
