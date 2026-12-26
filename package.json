@@ -1,0 +1,30 @@
+{
+  "name": "rook-sacrifice",
+  "productName": "Rook Sacrifice Online",
+  "version": "1.0.0",
+  "description": "First-person horror chess game",
+  "author": "Rook Sacrifice Online",
+  "main": "electron/main.js",
+  "scripts": {
+    "www": "node -e \"const f=require('fs');f.mkdirSync('www',{recursive:true});f.copyFileSync('index.html','www/index.html')\"",
+    "start": "electron ."
+  },
+  "dependencies": {
+    "@capacitor/android": "^9.2.1",
+    "@capacitor/app": "^9.0.3",
+    "@capacitor/core": "^9.2.1"
+  },
+  "devDependencies": {
+    "@capacitor/assets": "^4.0.0",
+    "@capacitor/cli": "^9.2.1",
+    "electron": "45.8.2",
+    "electron-builder": "^26.18.0"
+  },
+  "build": {
+    "appId": "com.rooksacrifice.online",
+    "productName": "Rook Sacrifice Online",
+    "files": ["index.html", "electron/**"],
+    "win": { "target": "portable", "icon": "build/icon.png" },
+    "portable": { "artifactName": "RookSacrificeOnline.exe" }
+  }
+}

@@ -1,0 +1,338 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="color-scheme" content="only dark">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Rook Sacrifice: Midnight Stream</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+html,body{width:100%;height:100%;overflow:hidden;background:#000;color:#eee;font-family:Georgia,serif;touch-action:none}
+canvas{display:block}
+.screen{position:fixed;inset:0;display:none;flex-direction:column;align-items:center;justify-content:safe center;gap:10px;background:rgba(0,0,0,.88);text-align:center;padding:16px;overflow:auto;z-index:10;touch-action:pan-y}
+.screen.on{display:flex}
+h1{color:#c1121f;font-size:clamp(28px,8vw,60px);letter-spacing:3px;text-shadow:0 0 18px #900}
+h2{color:#c1121f;font-size:30px}
+p{max-width:520px;line-height:1.5;color:#bbb}
+button{font:18px Georgia,serif;color:#eee;background:#1a0a0a;border:1px solid #7a1018;border-radius:6px;padding:11px 28px;min-width:220px;cursor:pointer}
+button:hover{background:#4a0d12}
+label{display:flex;justify-content:space-between;gap:16px;width:min(360px,90vw);align-items:center}
+select,input{width:170px}
+#hud{position:fixed;inset:0;pointer-events:none;display:none;z-index:2;font-size:16px;text-shadow:0 0 4px #000}
+#info{position:absolute;top:10px;left:12px;line-height:1.7}
+.bar{width:130px;height:7px;border:1px solid #666}.bar i{display:block;height:100%;width:100%;background:#ddd}
+#msg{position:absolute;top:22%;width:100%;text-align:center;font-size:20px;padding:0 20px}
+#prompt{position:absolute;top:60%;width:100%;text-align:center}
+#dot{position:absolute;left:50%;top:50%;width:4px;height:4px;background:#fff8;border-radius:50%}
+#fear{position:absolute;inset:0;box-shadow:inset 0 0 160px 60px #800;opacity:0}
+#locker{position:absolute;inset:0;display:none;background:repeating-linear-gradient(#000 0 9vh,transparent 9vh 11vh)}
+#touch{display:none}
+#stick{position:fixed;z-index:3;left:24px;bottom:30px;width:120px;height:120px;border:2px solid #fff5;border-radius:50%;touch-action:none}
+#knob{position:absolute;left:35px;top:35px;width:46px;height:46px;border-radius:50%;background:#fff5}
+/* horror skin */
+body{font-family:'Courier New',monospace}
+.screen{background:radial-gradient(ellipse at center,rgba(40,0,4,.75),rgba(0,0,0,.97) 75%)}
+.screen h1,.screen h2{font-family:Impact,'Arial Black',sans-serif;text-transform:uppercase;animation:glitch 3.5s infinite}
+h1{font-size:clamp(34px,10vw,78px)}
+@keyframes glitch{0%,91%,100%{transform:none;opacity:1;text-shadow:0 0 22px #900}92%{transform:translate(-4px,1px);text-shadow:4px 0 #0cc,-4px 0 #f00}94%{transform:translate(3px,-1px);opacity:.4}96%{transform:none;opacity:1}}
+button{font-family:inherit;font-weight:bold;letter-spacing:3px;text-transform:uppercase;background:linear-gradient(90deg,transparent,#3a060a,transparent);border:0;border-top:1px solid #7a1018;border-bottom:1px solid #7a1018;border-radius:0;transition:letter-spacing .2s}
+button:hover{letter-spacing:6px;background:linear-gradient(90deg,transparent,#8a0f18,transparent)}
+#grain{position:fixed;inset:0;pointer-events:none;z-index:1;opacity:.05}
+#vig{position:fixed;inset:0;pointer-events:none;z-index:1;box-shadow:inset 0 0 18vmin 3vmin #000c}
+#info{background:linear-gradient(90deg,#000c,transparent);border-left:3px solid #a3121d;padding:6px 30px 8px 10px;letter-spacing:1px;text-transform:uppercase;font-size:13px}
+.bar{width:150px;height:9px;border-color:#633;background:#100}
+.bar i{background:repeating-linear-gradient(90deg,#d8d0c0 0 12px,#000 12px 15px)}
+.bar.low{animation:blink .5s infinite}.bar.low i{background:#e11}
+@keyframes blink{50%{opacity:.3}}
+#msg{letter-spacing:2px;color:#f2d8d8;text-shadow:0 0 10px #c00,0 0 3px #000}
+#hud.chase #msg{animation:blink .3s infinite}
+#menu{justify-content:safe center;gap:6px}#menu button{padding:7px 28px}
+@media(max-width:950px){#msg{top:14px;padding:0 125px 0 205px;font-size:15px;letter-spacing:1px}}
+@media(orientation:portrait){#msg{top:145px;padding:0 16px}}
+#puzzle{position:fixed;inset:0;z-index:5;display:none;flex-direction:column;align-items:center;justify-content:center;gap:8px;background:#000b}
+#board{display:grid;grid-template-columns:repeat(8,1fr);grid-template-rows:repeat(8,minmax(0,1fr));--s:min(92vw,66vh);width:var(--s);height:var(--s);border:3px solid #a3121d}
+.sq{display:flex;align-items:center;justify-content:center;font-size:calc(var(--s)/10);cursor:pointer;line-height:1}
+.sq.l{background:#b9a282}.sq.d{background:#6d4a34}.sq.wh{color:#fff;text-shadow:0 0 3px #000,0 0 2px #000}.sq.bk{color:#000}.sq.on{box-shadow:inset 0 0 0 4px #e11}
+#puzzle button{padding:6px 20px}
+/* app feel */
+*{-webkit-tap-highlight-color:transparent;outline:none}
+html,body{position:fixed;inset:0;overscroll-behavior:none}
+:root{--b:64px;--bop:.85}
+/* touch buttons */
+.t{position:fixed;z-index:3;width:var(--b);height:var(--b);min-width:0;padding:0;right:calc(18px + var(--x)*var(--b) + env(safe-area-inset-right));bottom:calc(18px + var(--y)*var(--b));display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;border-radius:50%;border:2px solid #b3202c;background:radial-gradient(circle at 50% 35%,#4a1118,#120406 70%);box-shadow:0 3px 10px #000,inset 0 0 12px #0009;opacity:var(--bop);letter-spacing:0;touch-action:none;color:#f3e6e6}
+.t:hover{letter-spacing:0;background:radial-gradient(circle at 50% 35%,#4a1118,#120406 70%)}
+.t:active{transform:scale(.92);background:#8a0f18}
+.t svg{width:44%;height:44%;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
+.t span{font:bold calc(var(--b)*.14) 'Courier New',monospace;text-transform:uppercase;letter-spacing:1px;pointer-events:none}
+.t i{font-style:normal;font-size:calc(var(--b)*.42);line-height:1;pointer-events:none}
+#bUse.ready{border-color:#ffd54a;color:#ffd54a;box-shadow:0 0 16px #ffd54a99}
+#bPause{right:calc(12px + env(safe-area-inset-right));bottom:auto;top:12px;width:46px;height:46px}
+#stick{width:120px;height:120px;border:2px solid #b3202c99;background:radial-gradient(#0000 50%,#3a060a88);opacity:var(--bop)}
+#knob{background:radial-gradient(circle at 40% 35%,#c9a9ab,#5a2026);box-shadow:0 2px 8px #000}
+body.lefty .t:not(#bPause){right:auto;left:calc(18px + var(--x)*var(--b))}
+body.lefty #stick{left:auto;right:28px}
+/* inventory */
+#rooks{display:flex;gap:4px;margin:3px 0 5px}
+#rooks b{min-width:34px;border:1px solid #633;border-radius:5px;text-align:center;font-size:18px;line-height:1.4;background:#0007}
+#rooks b.sel{border-color:#ffd54a;color:#ffd54a;background:#3a2a00aa}
+#rooks small{font-size:11px;margin-left:2px}
+#arrow{position:absolute;left:calc(50% - 12px);top:30%;width:24px;text-align:center;color:#2f6;font-size:22px;display:none}
+#fpsbox{position:fixed;left:50%;bottom:4px;z-index:4;font-size:12px;color:#8f8;pointer-events:none}
+/* menus */
+.screen label{width:auto;font-size:14px;align-items:center}
+.opts{display:grid;grid-template-columns:repeat(2,minmax(0,330px));gap:8px 26px;width:100%;justify-content:center}
+.opts select,.opts input{width:52%;max-width:160px;accent-color:#c1121f}
+select{background:#1a0a0a;color:#eee;border:1px solid #7a1018;border-radius:4px;padding:4px}
+.cards{display:grid;grid-template-columns:repeat(2,minmax(0,330px));gap:8px;justify-content:center;width:100%}
+.cards div{border:1px solid #5a1016;background:#0009;border-radius:6px;padding:7px 10px;text-align:left;font-size:13px;color:#bbb}
+.cards b{display:block;color:#f2d8d8;text-transform:uppercase}
+.cards div.got{border-color:#ffd54a}.cards div.got b{color:#ffd54a}
+#menu button{min-width:230px}
+@media(orientation:portrait){.opts,.cards{grid-template-columns:minmax(0,340px)}}
+/* short landscape phones: everything fits without scrolling */
+@media(max-height:560px) and (orientation:landscape){
+ .screen{flex-direction:row;flex-wrap:wrap;align-content:center;align-content:safe center;gap:7px 14px;padding:8px 16px}
+ .screen h1,.screen h2,.screen>p,.screen .cards,.screen .opts{flex:0 0 100%}
+ .screen h1{font-size:13vh}.screen h2{font-size:8vh}
+ .screen p{max-width:none;font-size:13px;line-height:1.35}
+ .screen button{min-width:220px;padding:7px 14px;font-size:15px}
+}
+body.calm h1,body.calm h2,body.calm .bar.low,body.calm #hud.chase #msg{animation:none}
+#cine{position:fixed;inset:0;z-index:6;display:none;pointer-events:none}
+#cine:before,#cine:after{content:'';position:absolute;left:0;right:0;height:11vh;background:#000}
+#cine:before{top:0}#cine:after{bottom:0}
+#caption{position:absolute;bottom:14vh;width:100%;padding:0 24px;text-align:center;font-size:clamp(16px,3.4vw,26px);text-shadow:0 0 6px #000,0 0 3px #000}
+#skipcine{position:absolute;right:12px;top:12vh;z-index:2;min-width:90px;padding:8px 14px;pointer-events:auto}
+/* Arabic: right to left, and no letter spacing so letters stay joined */
+body.ar,body.ar *{letter-spacing:0!important;font-family:'Noto Naskh Arabic','Noto Sans Arabic',Tahoma,sans-serif}
+body.ar .screen,body.ar #msg,body.ar #prompt,body.ar #caption,body.ar #info{direction:rtl}
+body.ar .cards div{text-align:right}
+body.ar #board,body.ar #rooks{direction:ltr}
+#bMute{right:calc(66px + env(safe-area-inset-right));bottom:auto;top:12px;width:46px;height:46px}
+#bMute .x{display:none;stroke:#f33}#bMute.muted .x{display:block}
+#editbar{position:fixed;left:0;right:0;top:0;z-index:4;display:none;flex-wrap:wrap;align-items:center;justify-content:center;gap:12px;padding:10px 120px;background:#000c;text-align:center}
+#editbar button{min-width:100px;padding:6px 14px}
+body.editing{background:#160406}body.editing canvas:not(#grain){visibility:hidden}
+body.editing #editbar{display:flex}body.editing #touch .t,body.editing #stick{outline:2px dashed #ffd54a}
+body.editing #bPause,body.editing #bMute{display:none}
+#bMap{right:calc(120px + env(safe-area-inset-right));bottom:auto;top:12px;width:46px;height:46px}#bMap span{display:none}
+#map{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(60vh,60vw);height:min(60vh,60vw);z-index:2;display:none;pointer-events:none;opacity:.82;border:2px solid #a3121d}
+#chess{position:fixed;inset:0;z-index:5;display:none;flex-wrap:nowrap;align-items:center;gap:14px;padding:8px}
+#cboard{display:grid;grid-template-columns:repeat(8,1fr);grid-template-rows:repeat(8,minmax(0,1fr));--s:min(94vh,62vw);width:var(--s);height:var(--s);flex:none;border:3px solid #a3121d;direction:ltr}
+#cboard .sq{font-size:calc(var(--s)/10);position:relative}
+.sq.last{filter:sepia(1) saturate(4)}.sq.chk{background:#c22!important}.sq.to:after{content:'';position:absolute;width:26%;height:26%;border-radius:50%;background:#0a0a}
+#cside{margin-left:auto;width:min(260px,32vw);max-height:100%;overflow:auto;display:flex;flex-direction:column;gap:6px;align-items:stretch;background:#000b;padding:8px;border:1px solid #5a1016;touch-action:pan-y}
+#cside p{font-size:14px;min-height:1.4em;margin:0}#ctaunt{color:#f55;font-style:italic}
+#cside label{width:100%;font-size:13px}#cside select{width:55%}#cside button{min-width:0;padding:6px}
+#cpromo{display:flex;gap:6px;justify-content:center}#cpromo button{font-size:24px}
+@media(orientation:portrait){#chess{flex-direction:column;justify-content:center}#cboard{--s:min(96vw,60vh)}#cside{margin:0;width:96vw}}
+body.ar #chess #cside{direction:rtl}
+.sq canvas{width:100%;height:100%;display:block;pointer-events:none}
+#cpromo canvas{width:34px;height:34px;display:block}
+:root{color-scheme:only dark}
+#otouch{display:none}
+body.online #touch .t{display:none!important}
+body.online #otouch .t{display:flex}
+#oMenu{right:calc(12px + env(safe-area-inset-right));bottom:auto;top:12px;width:46px;height:46px}
+.t.held{background:#8a0f18}
+body.online #rooks{font-size:17px;letter-spacing:1px}
+#ohud{position:fixed;right:70px;top:14px;z-index:2;display:none;pointer-events:none;font-size:13px;text-align:right;text-shadow:0 0 4px #000}#ohud i{color:#f99;font-style:normal}
+#skinbox{position:fixed;z-index:6;display:none;flex-direction:column;justify-content:center;gap:8px;left:8px;top:0;bottom:0;width:min(300px,48vw);overflow:auto;touch-action:pan-y}
+#skinRows div{display:grid;grid-template-columns:38px 1fr 1fr 38px;align-items:center;gap:4px;background:#000b;border:1px solid #5a1016;border-radius:6px;padding:3px;margin-bottom:5px;font-size:13px}
+#skinRows button,#skinbox button{min-width:0;padding:4px 8px;letter-spacing:0}
+@media(orientation:portrait){#skinbox{left:4vw;right:4vw;width:auto;top:auto;bottom:12px}}
+#omenu{position:fixed;inset:0;z-index:7;display:none;flex-direction:column;align-items:center;justify-content:center;gap:10px;background:#000b}
+#pad{position:fixed;inset:0;z-index:5;display:none;flex-direction:column;align-items:center;justify-content:center;gap:8px;background:#000c;text-align:center}
+#padgrid.memory{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+#padgrid.memory button{min-width:0;width:min(20vw,110px);height:min(20vw,110px);font-size:min(10vw,54px);border:2px solid #7a1018;background:#160608}
+#padgrid.memory button.lit{background:#d9a92b;color:#000}
+#padgrid.knight{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));flex:none;--s:min(80vw,60vh);width:var(--s);height:var(--s);grid-template-rows:repeat(5,minmax(0,1fr));border:3px solid #a3121d;direction:ltr}
+#padgrid.knight>div{position:relative;min-width:0;min-height:0;overflow:hidden}#padgrid.knight canvas{display:block;width:100%;height:100%}
+body.online #msg{top:72px}#padgrid.knight b{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:calc(var(--s)/9);color:#d01020;pointer-events:none}
+#padClose{padding:6px 20px}
+#face,#hands{position:fixed;inset:0;width:100%;height:100%;object-fit:cover;z-index:8;display:none;pointer-events:none}
+#face{background:#000;object-fit:contain;animation:shake .08s infinite}
+@keyframes shake{0%{transform:translate(-9px,4px) scale(1.04)}50%{transform:translate(8px,-6px) scale(1.12)}100%{transform:translate(-3px,7px) scale(1.07)}}
+#goBtn:disabled{opacity:.35}
+#online h3{grid-column:1/-1;flex-basis:100%;width:100%;text-align:center;margin:6px 0 0;font-size:14px}
+#oMic.off{opacity:.4;text-decoration:line-through}
+#oMic.talk{box-shadow:0 0 14px 4px #3f3}
+#team>div.talk{color:#6f6}#team>div.talk::before{content:"● "}
+</style>
+</head>
+<body>
+<div id="vig"></div><canvas id="grain"></canvas>
+<div id="fpsbox"></div>
+<div id="hud">
+ <div id="fear"></div><div id="locker"></div><div id="dot"></div>
+ <div id="info"><div id="goal"></div><div id="rooks"></div>Battery<div class="bar"><i id="bat"></i></div>Stamina<div class="bar"><i id="sta"></i></div></div>
+ <div id="arrow">▲</div><div id="msg"></div><div id="prompt"></div>
+</div>
+<div id="touch">
+ <div id="stick"><div id="knob"></div></div>
+ <button class="t" id="bUse" style="--x:0;--y:1.18"><svg viewBox="0 0 24 24"><path d="M8 12V5a1.5 1.5 0 013 0v6-7a1.5 1.5 0 013 0v7-5a1.5 1.5 0 013 0v9c0 4-2 6-5 6s-4-1-7-7c1-2 2-1 3 1"/></svg><span>use</span></button>
+ <button class="t" id="bRun" style="--x:0;--y:0"><svg viewBox="0 0 24 24"><path d="M5 5l7 7-7 7M12 5l7 7-7 7"/></svg><span>run</span></button>
+ <button class="t" id="bRook" style="--x:1.18;--y:.35"><i id="pieceIcon">♜</i><span id="pieceName">rook</span></button>
+ <button class="t" id="bLight" style="--x:1.18;--y:1.53"><svg viewBox="0 0 24 24"><path d="M7 3h10v4l-3 4v10h-4V11L7 7zM7 7h10M12 13v3"/></svg><span>light</span></button>
+ <button class="t" id="bBreath" style="--x:2.36;--y:0;display:none"><svg viewBox="0 0 24 24"><path d="M3 8h11a3 3 0 10-3-3M3 12h15a3 3 0 11-3 3M3 16h7"/></svg><span>hold</span></button>
+ <button class="t" id="bPiece" style="--x:2.36;--y:1.18"><svg viewBox="0 0 24 24"><path d="M4 8h14l-4-4M20 16H6l4 4"/></svg><span>swap</span></button>
+ <button class="t" id="bMute"><svg viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4zM16 9q3 3 0 6"/><path class="x" d="M3 3l18 18"/></svg></button>
+ <button class="t" id="bMap" style="display:none"><svg viewBox="0 0 24 24"><path d="M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3zM9 3v15M15 6v15"/></svg><span>map</span></button>
+ <button class="t" id="bPause"><svg viewBox="0 0 24 24"><path d="M9 5v14M15 5v14"/></svg></button>
+</div>
+
+<div id="cine"><div id="caption"></div><button id="skipcine">Skip</button></div>
+<div id="editbar"><span>Drag any button where you like.</span><button id="editReset">Reset</button><button id="editDone">Done</button></div>
+<canvas id="map" width="300" height="300"></canvas>
+<div id="chess">
+ <div id="cboard"></div>
+ <div id="cside">
+  <p id="cstatus"></p><p id="ctaunt"></p>
+  <label>Level<select id="clevel"><option value="0">Easy</option><option value="1" selected>Normal</option><option value="2">Nightmare</option></select></label>
+  <label>Your color<select id="ccolor"><option value="1">White</option><option value="0">Black</option></select></label>
+  <div id="cpromo"></div>
+  <button id="cnew">New Match</button><button id="cexit">Main Menu</button>
+ </div>
+</div>
+<div id="otouch">
+ <button class="t" id="oWatch" style="--x:0;--y:2.4;display:none"><span>watch</span></button>
+ <button class="t" id="oUse" style="--x:0;--y:1.18"><span>use</span></button>
+ <button class="t" id="oRun" style="--x:0;--y:0"><span>run</span></button>
+ <button class="t" id="oFire" style="--x:1.18;--y:0.35"><span>fire</span></button>
+ <button class="t" id="oLight" style="--x:1.18;--y:1.53"><span>light</span></button>
+ <button class="t" id="oReload" style="--x:2.36;--y:0"><span>load</span></button>
+ <button class="t" id="oPing" style="--x:2.36;--y:1.18"><span>ping</span></button>
+ <button class="t" id="oHeal" style="--x:3.54;--y:0"><span>heal</span></button>
+ <button class="t" id="oMic" style="--x:3.54;--y:1.18"><span>mic</span></button>
+ <button class="t" id="oMenu"><span>II</span></button>
+</div>
+<div class="screen" id="online">
+ <h2>Online</h2>
+ <label>Your name<input id="pname" maxlength="12" autocomplete="off"></label>
+ <button id="skinBtn">My Character</button>
+ <button id="hostBtn">Create Room</button>
+ <label>Room code<input id="code" maxlength="4" autocomplete="off" style="text-transform:uppercase"></label>
+ <button id="joinBtn">Join Room</button>
+ <p id="netmsg"></p>
+ <h3>Local network / Hotspot (no internet)</h3>
+ <button id="lanHostBtn">Host local room</button>
+ <label>Host address<input id="lanip" maxlength="15" inputmode="decimal" autocomplete="off" placeholder="192.168.43.1"></label>
+ <button id="lanJoinBtn">Join local room</button>
+ <button id="onlineBack">Back</button>
+</div>
+<div class="screen" id="lobby">
+ <h2>Lobby <span id="roomcode"></span></h2>
+ <p id="sendHint">Send this code to your friends.</p>
+ <p id="otherips"></p>
+ <div class="cards" id="plist"></div>
+ <label id="modewrap">Game mode<select id="omode"><option value="0">Escape from him</option><option value="1">Hide and seek</option></select></label>
+ <label id="mapwrap">Map<select id="omap"></select></label>
+ <label id="ffwrap">Friendly fire<input id="ff" type="checkbox" checked></label>
+ <button id="readyBtn">Ready</button>
+ <button id="goBtn">Start</button>
+ <button id="lobbySkin">My Character</button>
+ <button id="lobbyMic">Mic: on</button>
+ <button id="copyBtn">Copy code</button>
+ <button id="leaveBtn">Leave</button>
+ <p id="lobbymsg"></p>
+</div>
+<div id="skinbox"><div id="skinRows"></div><button id="skinDone">Done</button></div>
+<div id="ohud"><div id="team"></div></div>
+<div id="omenu"><button id="oResume">Resume</button><button id="oSound">Sound</button><button id="oLeave">Leave Room</button></div>
+<div id="pad"><h3 id="padtitle"></h3><div id="padgrid"></div><button id="padClose">Back away</button></div>
+<canvas id="face" width="512" height="512"></canvas>
+<canvas id="hands" width="640" height="360"></canvas>
+<div id="puzzle"><h3 id="ptitle"></h3><div id="board"></div><button id="pclose">Back away</button></div>
+<div class="screen on" id="menu">
+ <h1>ROOK SACRIFICE</h1><p>Midnight Stream</p>
+ <button id="continue">Continue</button>
+ <button data-go="story">New Game</button>
+ <button id="daily">Daily Maze</button>
+ <button id="onlineBtn">Online</button>
+ <button id="survival">Survival</button>
+ <button id="chessBtn">Play Chess</button>
+ <button id="tutorial">Tutorial</button>
+ <button class="soundbtn">Sound: On</button>
+ <button id="trophyBtn">Trophies</button>
+ <button data-go="how">How to Play</button>
+ <button data-go="settings">Settings</button>
+ <p id="best"></p>
+</div>
+<div class="screen" id="story">
+ <h2>3:00 AM</h2>
+ <p>Find the cursed score sheets on three floors and solve each chess lock.</p>
+ <p>He cannot resist a free rook.</p>
+ <button id="start">Enter the Studio</button><button data-go="menu">Back</button>
+</div>
+<div class="screen" id="how">
+ <h2>How to Play</h2>
+ <div class="cards"><div><b>Goal</b><span>Find the sheets on the floor, then solve the lock at the exit. A red ?? is a fake.</span></div><div><b>Mobile</b><span>Left stick moves. Drag the right side to look.</span></div><div><b>PC</b><span>WASD, mouse, Shift run, E use, F light, P pause.</span></div><div><b>Pieces</b><span>R throws, Q or 1-4 swaps. Rook lures, knight flies over walls, bishop lights, queen stuns.</span></div><div><b>Hiding</b><span>If he saw you get in, you are caught. Hold SPACE or HOLD when he is near.</span></div><div><b>Careful</b><span>Running is loud. Batteries run out. The lock does not pause the game.</span></div></div>
+ <button class="back">Back</button>
+</div>
+<div class="screen" id="trophies">
+ <h2>Trophies</h2>
+ <div class="cards" id="tlist"></div>
+ <button class="back">Back</button>
+</div>
+<div class="screen" id="settings">
+ <h2>Settings</h2>
+ <div class="opts">
+ <label>Difficulty<select id="diff"><option value="0">Easy</option><option value="1">Normal</option><option value="2">Nightmare</option></select></label>
+ <label>Graphics<select id="quality"><option value="0.6">Low</option><option value="1">Medium</option><option value="2">High</option></select></label>
+ <label>Language<select id="lang"><option value="0">English</option><option value="1">العربية</option></select></label>
+ <label>Piece skin<select id="skin"><option value="0">Gold</option><option value="1">Bone</option><option value="2">Blood</option><option value="3">Ghost</option></select></label>
+ <label>Jump scares<select id="scares"><option value="0">Off</option><option value="1">Normal</option><option value="2">A lot</option><option value="3">Insane</option></select></label>
+ <label>Game music<select id="track"><option value="0">Silent halls</option><option value="1">Broken lullaby</option><option value="2">Heartbeat</option></select></label>
+ <label>Music<input id="music" type="range" min="0" max="1" step="0.05"></label>
+ <label>Volume<input id="vol" type="range" min="0" max="1" step="0.05"></label>
+ <label>Brightness<input id="bright" type="range" min="0.7" max="3" step="0.1"></label>
+ <label>Look speed<input id="sens" type="range" min="0.3" max="2.5" step="0.1"></label>
+ <label>Invert look<select id="invert"><option value="0">Off</option><option value="1">On</option></select></label>
+ <label>Button size<input id="bsize" type="range" min="48" max="84" step="2"></label>
+ <label>Button opacity<input id="bop" type="range" min="0.3" max="1" step="0.05"></label>
+ <label>Controls<select id="hand"><option value="0">Right hand</option><option value="1">Left hand</option></select></label>
+ <label>Flicker effects<select id="fx"><option value="0">Calm</option><option value="1">Intense</option></select></label>
+ <label>Vibration<select id="vib"><option value="0">Off</option><option value="1">On</option></select></label>
+ <label>Show FPS<select id="fps"><option value="0">Off</option><option value="1">On</option></select></label>
+ </div>
+ <button id="editControls">Move Buttons</button>
+ <button class="back">Back</button>
+</div>
+<div class="screen" id="pause">
+ <h2>Paused</h2>
+ <button id="resume">Resume</button>
+ <button class="soundbtn">Sound: On</button>
+ <button id="skip">Skip Tutorial</button>
+ <button data-go="how">How to Play</button>
+ <button data-go="settings">Settings</button>
+ <button id="restart">Restart</button>
+ <button class="quit">Main Menu</button>
+</div>
+<div class="screen" id="tape">
+ <h2 id="ttitle"></h2><p id="ttext"></p><button id="tclose">Stop the tape</button>
+</div>
+<div class="screen" id="end">
+ <h2 id="endTitle"></h2><p id="endText"></p>
+ <button id="again">Play Again</button><button class="quit">Main Menu</button>
+</div>
+<script>(function(){const c=document.getElementById('grain');c.width=c.height=256;c.style.width=c.style.height='100%';const g=c.getContext('2d'),d=g.createImageData(256,256);for(let i=0;i<d.data.length;i+=4){d.data[i]=d.data[i+1]=d.data[i+2]=Math.random()*255;d.data[i+3]=255}g.putImageData(d,0,0)})()</script>
+<script>(function(){
+// original drawings for the screen-filling scares
+var f=document.getElementById('face').getContext('2d');
+f.fillStyle='#000';f.fillRect(0,0,512,512);
+var g=f.createRadialGradient(256,240,40,256,260,250);g.addColorStop(0,'#cfc8bd');g.addColorStop(.6,'#6f6862');g.addColorStop(1,'#000');
+f.fillStyle=g;f.beginPath();f.ellipse(256,260,165,245,0,0,7);f.fill();
+f.fillStyle='#000';[[185,185,52,62],[335,170,44,78]].forEach(function(e){f.beginPath();f.ellipse(e[0],e[1],e[2],e[3],0,0,7);f.fill();});
+f.beginPath();f.ellipse(258,360,46,132,0,0,7);f.fill();
+f.fillStyle='#d8cda8';for(var i=0;i<14;i++){var y=250+i*16,w=46*Math.sqrt(Math.max(0,1-Math.pow((y-360)/132,2)));[-1,1].forEach(function(s){f.beginPath();f.moveTo(258+s*w,y-6);f.lineTo(258+s*w,y+8);f.lineTo(258+s*(w-18-Math.random()*16),y+2);f.fill();});}
+f.fillStyle='#fff';f.beginPath();f.arc(192,192,5,0,7);f.arc(330,182,5,0,7);f.fill();
+f.strokeStyle='rgba(30,0,10,.7)';for(i=0;i<60;i++){var x=100+Math.random()*312,yy=40+Math.random()*420;f.lineWidth=Math.random()*2.5;f.beginPath();f.moveTo(x,yy);for(var k=0;k<6;k++){x+=Math.random()*24-12;yy+=Math.random()*18;f.lineTo(x,yy);}f.stroke();}
+f.strokeStyle='#000';for(i=0;i<70;i++){var hx=110+Math.random()*292;f.lineWidth=1+Math.random()*3;f.beginPath();f.moveTo(hx,20+Math.random()*40);f.quadraticCurveTo(hx+(hx<256?-60:60),150,hx+Math.random()*60-30,180+Math.random()*260*(Math.abs(hx-256)/150));f.stroke();}
+var h=document.getElementById('hands').getContext('2d');h.strokeStyle='#000';h.fillStyle='#000';h.lineCap='round';
+function hand(x,y,a){h.save();h.translate(x,y);h.rotate(a);h.lineWidth=60;h.beginPath();h.moveTo(-200,0);h.lineTo(0,0);h.stroke();h.beginPath();h.arc(10,0,44,0,7);h.fill();for(var i=-2;i<=2;i++){var px=30,py=i*18,d=i*.2;for(var k=0;k<3;k++){var nx=px+Math.cos(d)*48,ny=py+Math.sin(d)*48;h.lineWidth=20-k*6;h.beginPath();h.moveTo(px,py);h.lineTo(nx,ny);h.stroke();px=nx;py=ny;d-=i*.09;}}h.restore();}
+hand(40,110,.2);hand(600,80,2.9);hand(60,320,-.5);hand(590,300,3.6);
+})()</script>
+<script>/*THREE*/</script>
+<script>/*GAME*/</script>
+</body>
+</html>
