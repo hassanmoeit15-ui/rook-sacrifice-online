@@ -1124,7 +1124,7 @@ $('skipcine').onclick = endCine;
 $('tutorial').onclick = startTutorial; $('trophyBtn').onclick = showTrophies;
 // behave like an app, not a web page: no scrolling, zooming or long-press menu
 addEventListener('contextmenu', e => e.preventDefault());
-addEventListener('touchmove', e => { const box = e.target.closest && e.target.closest('.screen'); if (!box || box.scrollHeight <= box.clientHeight) e.preventDefault(); }, { passive: false }); $('skip').onclick = endTutorial; $('restart').onclick = retry;
+addEventListener('touchmove', e => { const box = e.target.closest && e.target.closest('.screen,#skinbox,#cside'); if (e.target.type !== 'range' && (!box || box.scrollHeight <= box.clientHeight)) e.preventDefault(); }, { passive: false }); $('skip').onclick = endTutorial; $('restart').onclick = retry;
 $('daily').onclick = () => startRun(true);
 $('continue').onclick = () => { const v = readSave(); if (!v) return; daily = false; cfg.diff = v.diff; $('diff').value = v.diff; loadFloor(v.floor, v); };
 $('resume').onclick = resume; $('tclose').onclick = resume;
@@ -3999,7 +3999,7 @@ $('omap').insertAdjacentHTML('beforeend', battleOption); $('mapsel').insertAdjac
 $('omode').insertAdjacentHTML('beforeend', Object.entries(ARENA).map(([k, a]) => `<option value="${k}">${a.name}</option>`).join(''));
 $('modewrap').insertAdjacentHTML('afterend', `<label id="botwrap">Bots<select id="obots">${[0, 1, 2, 3, 4, 5, 6, 7].map(n => `<option${n === 3 ? ' selected' : ''}>${n}</option>`).join('')}</select></label><button id="teamBtn"></button>`);
 $('onlineBtn').insertAdjacentHTML('afterend', '<button id="botsBtn">Play against bots</button>');
-$('onlineBack').insertAdjacentHTML('beforebegin', '<button id="testBtn">Test microphone</button><p id="testOut"></p>');
+$('onlineBack').insertAdjacentHTML('beforebegin', '<button id="testBtn">Test microphone</button><p id="testOut"></p><p id="testLevel" style="direction:ltr"></p>');
 document.head.insertAdjacentHTML('beforeend', '<style>#radar{position:fixed;left:50%;bottom:8px;transform:translateX(-50%);width:110px;height:110px;z-index:2;display:none;pointer-events:none;border:1px solid #a3121d;opacity:.8}#testOut{font-size:13px}</style>');
 document.body.insertAdjacentHTML('beforeend', '<canvas id="radar" width="220" height="220"></canvas>');
 
@@ -4445,7 +4445,10 @@ $('testBtn').onclick = async () => {
   try {
     const s = await openMic(), meter = ac.createAnalyser(); meter.fftSize = 512; ac.createMediaStreamSource(s).connect(meter);
     put('Speak now...');
-    let top = 0; for (let i = 0; i < 30; i++) { await new Promise(r => setTimeout(r, 100)); top = Math.max(top, loudness(meter)); }
+    ac.resume();
+    const name = s.getAudioTracks()[0].label, level = $('testLevel');
+    let top = 0; for (let i = 0; i < 40; i++) { await new Promise(r => setTimeout(r, 100)); const now = loudness(meter); top = Math.max(top, now); level.textContent = '▮'.repeat(Math.min(20, Math.round(now * 150))) || '▯'; }
+    level.textContent = name;
     put(top > 0.012 ? 'The mic hears you.' : 'The mic is silent. Check that no other app is using it.');
     s.getTracks().forEach(t => t.stop());
   } catch (e) { put(`Mic failed: ${micError(e)}`); }
@@ -5127,7 +5130,7 @@ function captureVoice(v) {
     }
     while (chunk.length >= 960) {  // 120 ms
       const part = chunk.splice(0, 960), rms = Math.sqrt(part.reduce((a, x) => a + x * x, 0) / part.length);
-      if (rms > 0.008) hang = 5;
+      if (rms > 0.004) hang = 5;
       if (!micOn || !net || !net.lan || !net.peer.socket || hang-- <= 0) continue;
       const voice = packVoice(part, state);
       for (const id of Object.keys(net.players)) if (id !== net.me && !net.players[id].bot) net.peer.socket.send({ type: 'DATA', dst: peerOf(id), payload: { voice } });
@@ -5156,7 +5159,7 @@ retryMic = async function (v) {
 $('otouch').insertAdjacentHTML('beforeend', '<button class="t" id="oWeapon"><span>swap</span></button><button class="t" id="oNade"><span>bomb</span></button>');
 tap('oWeapon', () => nextGun()); tap('oNade', () => nade());
 document.head.insertAdjacentHTML('beforeend', `<style>
-#otouch{--k:min(var(--b),17vh)}
+#otouch{--k:min(var(--b),21vh)}
 #otouch .t{width:var(--k);height:var(--k);right:calc(14px + var(--x)*var(--k) + env(safe-area-inset-right));bottom:calc(14px + var(--y)*var(--k))}
 body.lefty #otouch .t{right:auto;left:calc(14px + var(--x)*var(--k))}
 #otouch .t span{font-size:calc(var(--k)*.17)}
@@ -5174,6 +5177,14 @@ body.touch.online #info{font-size:11px;line-height:1.5;padding:4px 16px 6px 8px}
 body.touch.online .bar{width:110px;height:6px}
 body.touch #stick{width:min(120px,32vh);height:min(120px,32vh)}
 body.touch #knob{left:calc(50% - 23px);top:calc(50% - 23px)}
+@media(max-height:560px) and (orientation:landscape){
+ #skinbox{width:52vw;justify-content:safe center;gap:4px;padding:4px 0}
+ #skinRows{display:grid;grid-template-columns:1fr 1fr;gap:4px}
+ #skinRows>*{grid-column:auto;margin:0!important}#skinRows>button{grid-column:1/-1}
+ #skinRows div{grid-template-columns:30px 1fr 1fr 30px;margin:0;font-size:11px}
+ #skinbox button{padding:6px 4px;font-size:14px;flex:none}
+ #skinDone{position:sticky;bottom:0;background:#4a0d12}
+}
 @media(max-height:420px){
  .screen{gap:4px 10px;padding:6px 10px}
  .screen h1{font-size:11vh}.screen h2{font-size:7vh}
@@ -5268,6 +5279,25 @@ if (untouched) {
 const saved = untouched ? builtIn : readJson('rs_turn');
 if (saved) { $('turnUrl').value = saved.url; $('turnUser').value = saved.user; $('turnPass').value = saved.pass; }
 Object.assign(AR, { 'Internet setup (TURN)': 'إعداد الأونلاين (TURN)', 'Type the details from your own TURN account. Do the same on every phone.': 'اكتب بيانات حسابك في سيرفر TURN. اعمل كده على كل موبايل.', 'Server': 'السيرفر', 'Username': 'اسم المستخدم', 'Password': 'الباسورد', 'Save and test': 'احفظ وجرّب', 'TURN removed.': 'اتمسحت بيانات TURN.', 'TURN works. You can now play over the internet.': 'السيرفر شغال. تقدروا تلعبوا أونلاين دلوقتي.', 'TURN did not answer. Check the server, username and password.': 'السيرفر ماردش. راجع العنوان والاسم والباسورد.' });
+translateNode(document.body);
+// ========== small screens: give the whole page a taller virtual screen, so everything shrinks together ==========
+const UI_HEIGHTS = [520, 460, 0];  // small (default), medium, the phone's own size
+document.querySelector('#settings .opts').insertAdjacentHTML('afterbegin', '<label>Screen size<select id="uisize"><option value="0">Small</option><option value="1">Medium</option><option value="2">Large</option></select></label>');
+let uiSize = 0;
+try { uiSize = +localStorage.getItem('rs_ui') || 0; } catch (e) {}
+function applyUiSize() {
+  if (!isTouch) return;
+  const short = Math.min(screen.width, screen.height), want = UI_HEIGHTS[uiSize] || 0;
+  const s = want > short ? Math.max(0.7, short / want).toFixed(3) : 1;
+  document.querySelector('meta[name=viewport]').content = `${s === 1 ? 'width=device-width,' : ''}initial-scale=${s},minimum-scale=${s},maximum-scale=${s},user-scalable=no,viewport-fit=cover`;
+  setTimeout(() => dispatchEvent(new Event('resize')), 300);
+}
+$('uisize').value = uiSize;
+$('uisize').onchange = () => { uiSize = +$('uisize').value; store('rs_ui', String(uiSize)); applyUiSize(); };
+if (!isTouch) $('uisize').parentElement.style.display = 'none';
+document.head.insertAdjacentHTML('beforeend', `<style>@media(max-height:560px){body.touch.online #msg{top:100px;padding:0 160px;font-size:14px}}</style>`);
+applyUiSize();
+Object.assign(AR, { 'Screen size': 'حجم الشاشة', 'Small': 'صغير', 'Medium': 'وسط', 'Large': 'كبير' });
 translateNode(document.body);
 applyVolume(); applyLayout();
 applySkins();

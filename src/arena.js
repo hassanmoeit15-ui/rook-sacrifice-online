@@ -19,7 +19,7 @@ $('omap').insertAdjacentHTML('beforeend', battleOption); $('mapsel').insertAdjac
 $('omode').insertAdjacentHTML('beforeend', Object.entries(ARENA).map(([k, a]) => `<option value="${k}">${a.name}</option>`).join(''));
 $('modewrap').insertAdjacentHTML('afterend', `<label id="botwrap">Bots<select id="obots">${[0, 1, 2, 3, 4, 5, 6, 7].map(n => `<option${n === 3 ? ' selected' : ''}>${n}</option>`).join('')}</select></label><button id="teamBtn"></button>`);
 $('onlineBtn').insertAdjacentHTML('afterend', '<button id="botsBtn">Play against bots</button>');
-$('onlineBack').insertAdjacentHTML('beforebegin', '<button id="testBtn">Test microphone</button><p id="testOut"></p>');
+$('onlineBack').insertAdjacentHTML('beforebegin', '<button id="testBtn">Test microphone</button><p id="testOut"></p><p id="testLevel" style="direction:ltr"></p>');
 document.head.insertAdjacentHTML('beforeend', '<style>#radar{position:fixed;left:50%;bottom:8px;transform:translateX(-50%);width:110px;height:110px;z-index:2;display:none;pointer-events:none;border:1px solid #a3121d;opacity:.8}#testOut{font-size:13px}</style>');
 document.body.insertAdjacentHTML('beforeend', '<canvas id="radar" width="220" height="220"></canvas>');
 
@@ -465,7 +465,10 @@ $('testBtn').onclick = async () => {
   try {
     const s = await openMic(), meter = ac.createAnalyser(); meter.fftSize = 512; ac.createMediaStreamSource(s).connect(meter);
     put('Speak now...');
-    let top = 0; for (let i = 0; i < 30; i++) { await new Promise(r => setTimeout(r, 100)); top = Math.max(top, loudness(meter)); }
+    ac.resume();
+    const name = s.getAudioTracks()[0].label, level = $('testLevel');
+    let top = 0; for (let i = 0; i < 40; i++) { await new Promise(r => setTimeout(r, 100)); const now = loudness(meter); top = Math.max(top, now); level.textContent = '▮'.repeat(Math.min(20, Math.round(now * 150))) || '▯'; }
+    level.textContent = name;
     put(top > 0.012 ? 'The mic hears you.' : 'The mic is silent. Check that no other app is using it.');
     s.getTracks().forEach(t => t.stop());
   } catch (e) { put(`Mic failed: ${micError(e)}`); }

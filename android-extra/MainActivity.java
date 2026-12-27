@@ -17,6 +17,9 @@ public class MainActivity extends BridgeActivity {
         super.onCreate(savedInstanceState);
         // the phone's large-font setting must not blow up the game screens
         getBridge().getWebView().getSettings().setTextZoom(100);
+        // needed so the game can shrink itself on small screens
+        getBridge().getWebView().getSettings().setUseWideViewPort(true);
+        getBridge().getWebView().getSettings().setLoadWithOverviewMode(true);
         if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED)
             ActivityCompat.requestPermissions(this, new String[] { Manifest.permission.RECORD_AUDIO }, 1);
     }

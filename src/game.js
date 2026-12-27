@@ -620,7 +620,7 @@ $('skipcine').onclick = endCine;
 $('tutorial').onclick = startTutorial; $('trophyBtn').onclick = showTrophies;
 // behave like an app, not a web page: no scrolling, zooming or long-press menu
 addEventListener('contextmenu', e => e.preventDefault());
-addEventListener('touchmove', e => { const box = e.target.closest && e.target.closest('.screen'); if (!box || box.scrollHeight <= box.clientHeight) e.preventDefault(); }, { passive: false }); $('skip').onclick = endTutorial; $('restart').onclick = retry;
+addEventListener('touchmove', e => { const box = e.target.closest && e.target.closest('.screen,#skinbox,#cside'); if (e.target.type !== 'range' && (!box || box.scrollHeight <= box.clientHeight)) e.preventDefault(); }, { passive: false }); $('skip').onclick = endTutorial; $('restart').onclick = retry;
 $('daily').onclick = () => startRun(true);
 $('continue').onclick = () => { const v = readSave(); if (!v) return; daily = false; cfg.diff = v.diff; $('diff').value = v.diff; loadFloor(v.floor, v); };
 $('resume').onclick = resume; $('tclose').onclick = resume;

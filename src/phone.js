@@ -2,7 +2,7 @@
 $('otouch').insertAdjacentHTML('beforeend', '<button class="t" id="oWeapon"><span>swap</span></button><button class="t" id="oNade"><span>bomb</span></button>');
 tap('oWeapon', () => nextGun()); tap('oNade', () => nade());
 document.head.insertAdjacentHTML('beforeend', `<style>
-#otouch{--k:min(var(--b),17vh)}
+#otouch{--k:min(var(--b),21vh)}
 #otouch .t{width:var(--k);height:var(--k);right:calc(14px + var(--x)*var(--k) + env(safe-area-inset-right));bottom:calc(14px + var(--y)*var(--k))}
 body.lefty #otouch .t{right:auto;left:calc(14px + var(--x)*var(--k))}
 #otouch .t span{font-size:calc(var(--k)*.17)}
@@ -20,6 +20,14 @@ body.touch.online #info{font-size:11px;line-height:1.5;padding:4px 16px 6px 8px}
 body.touch.online .bar{width:110px;height:6px}
 body.touch #stick{width:min(120px,32vh);height:min(120px,32vh)}
 body.touch #knob{left:calc(50% - 23px);top:calc(50% - 23px)}
+@media(max-height:560px) and (orientation:landscape){
+ #skinbox{width:52vw;justify-content:safe center;gap:4px;padding:4px 0}
+ #skinRows{display:grid;grid-template-columns:1fr 1fr;gap:4px}
+ #skinRows>*{grid-column:auto;margin:0!important}#skinRows>button{grid-column:1/-1}
+ #skinRows div{grid-template-columns:30px 1fr 1fr 30px;margin:0;font-size:11px}
+ #skinbox button{padding:6px 4px;font-size:14px;flex:none}
+ #skinDone{position:sticky;bottom:0;background:#4a0d12}
+}
 @media(max-height:420px){
  .screen{gap:4px 10px;padding:6px 10px}
  .screen h1{font-size:11vh}.screen h2{font-size:7vh}

@@ -58,7 +58,7 @@ function captureVoice(v) {
     }
     while (chunk.length >= 960) {  // 120 ms
       const part = chunk.splice(0, 960), rms = Math.sqrt(part.reduce((a, x) => a + x * x, 0) / part.length);
-      if (rms > 0.008) hang = 5;
+      if (rms > 0.004) hang = 5;
       if (!micOn || !net || !net.lan || !net.peer.socket || hang-- <= 0) continue;
       const voice = packVoice(part, state);
       for (const id of Object.keys(net.players)) if (id !== net.me && !net.players[id].bot) net.peer.socket.send({ type: 'DATA', dst: peerOf(id), payload: { voice } });
