@@ -100,3 +100,8 @@ Original hand-drawn SVG chess pieces, so white and black are distinct on every p
 
 ## Version 15
 Boards are painted on canvas and the page opts out of browser dark mode, so colors stay correct on Samsung Internet.
+
+## Phone fixes
+Only the buttons each mode needs, sized for small screens. Hotspot voice goes through the host phone.
+
+Online over mobile data may need a TURN server: create a free account (for example expressturn.com), then in Online > Internet setup (TURN) enter server:port, username and password on BOTH phones, press Save and test, then Create Room / Join.

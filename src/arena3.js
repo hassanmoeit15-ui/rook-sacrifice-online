@@ -262,7 +262,7 @@ updatePlayer = function (dt) {
   if (state !== 'online' || !isArena() || G.arena !== RACE) return fieldMove(dt);
   P.time += dt;
   if (G.timer > ARENA[RACE].time - 3) { P.running = false; return; }  // countdown
-  const gas = (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0) - stick.y;
+  const gas = isTouch ? (stick.y > 0.45 ? -1 : 1) : (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0) - stick.y;
   const steer = Math.max(-1, Math.min(1, (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0) + stick.x));
   const nitro = (running || keys.ShiftLeft || keys.ShiftRight) && P.sta > 0.02 && gas > 0;
   P.sta = Math.max(0, Math.min(1, P.sta + dt * (nitro ? -0.45 : 0.12)));

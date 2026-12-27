@@ -72,7 +72,7 @@ $('botsBtn').onclick = () => {
   audioInit(); $('pname').value = skin.name; myName();
   net = { host: true, solo: true, code: 'BOTS', conns: {}, players: {}, me: 'h', peer: { destroy() {} } };
   net.players.h = { id: 'h', name: skin.name, skin: { ...skin }, ready: true };
-  $('omode').value = 2; $('omap').value = MAPS.length - 1; netMsg(''); state = 'lobby'; show('lobby'); drawLobby();
+  $('omode').value = 2; $('omap').value = MAPS.findIndex(m => m.name === 'Battlefield'); netMsg(''); state = 'lobby'; show('lobby'); drawLobby();
 };
 
 // ---------- starting ----------
@@ -99,7 +99,7 @@ hostStart = function () {
 };
 function cellsFrom(score) { return floorCells.slice().sort((a, b) => score(a) - score(b)); }
 function dress(id) {  // the colour of a player shows their side
-  const s = { ...net.players[id].skin }, team = G.p[id].team;
+  const s = { ...net.players[id].skin, name: net.players[id].name }, team = G.p[id].team;
   if (zombie(id)) return { ...s, hoodie: 5, tone: 4, eyes: 3, mouth: 7, top: 1 };
   if (ARENA[G.arena].teams) { s.hoodie = TEAM_HOODIE[team]; s.top = 0; }
   return s;

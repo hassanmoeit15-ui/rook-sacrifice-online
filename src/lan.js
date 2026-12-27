@@ -19,6 +19,7 @@ function lanPeer(id, ip) {
   peer.socket.on('message', m => {
     if (m.type === 'DATA') {
       const p = m.payload; let c = conns[m.src];
+      if (p && p.voice) return hearVoice(m.src, p.voice);
       if (p && p.lan === 'connect') { c = make(m.src); c.open = true; peer.emit('connection', c); c.send({ lan: 'ok' }); }
       else if (c && p && p.lan === 'ok') { c.open = true; c.emit('open'); }
       else if (c) c.emit('data', p);

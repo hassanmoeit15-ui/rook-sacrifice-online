@@ -3127,6 +3127,7 @@ function lanPeer(id, ip) {
   peer.socket.on('message', m => {
     if (m.type === 'DATA') {
       const p = m.payload; let c = conns[m.src];
+      if (p && p.voice) return hearVoice(m.src, p.voice);
       if (p && p.lan === 'connect') { c = make(m.src); c.open = true; peer.emit('connection', c); c.send({ lan: 'ok' }); }
       else if (c && p && p.lan === 'ok') { c.open = true; c.emit('open'); }
       else if (c) c.emit('data', p);
@@ -4051,7 +4052,7 @@ $('botsBtn').onclick = () => {
   audioInit(); $('pname').value = skin.name; myName();
   net = { host: true, solo: true, code: 'BOTS', conns: {}, players: {}, me: 'h', peer: { destroy() {} } };
   net.players.h = { id: 'h', name: skin.name, skin: { ...skin }, ready: true };
-  $('omode').value = 2; $('omap').value = MAPS.length - 1; netMsg(''); state = 'lobby'; show('lobby'); drawLobby();
+  $('omode').value = 2; $('omap').value = MAPS.findIndex(m => m.name === 'Battlefield'); netMsg(''); state = 'lobby'; show('lobby'); drawLobby();
 };
 
 // ---------- starting ----------
@@ -4078,7 +4079,7 @@ hostStart = function () {
 };
 function cellsFrom(score) { return floorCells.slice().sort((a, b) => score(a) - score(b)); }
 function dress(id) {  // the colour of a player shows their side
-  const s = { ...net.players[id].skin }, team = G.p[id].team;
+  const s = { ...net.players[id].skin, name: net.players[id].name }, team = G.p[id].team;
   if (zombie(id)) return { ...s, hoodie: 5, tone: 4, eyes: 3, mouth: 7, top: 1 };
   if (ARENA[G.arena].teams) { s.hoodie = TEAM_HOODIE[team]; s.top = 0; }
   return s;
@@ -4955,7 +4956,7 @@ updatePlayer = function (dt) {
   if (state !== 'online' || !isArena() || G.arena !== RACE) return fieldMove(dt);
   P.time += dt;
   if (G.timer > ARENA[RACE].time - 3) { P.running = false; return; }  // countdown
-  const gas = (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0) - stick.y;
+  const gas = isTouch ? (stick.y > 0.45 ? -1 : 1) : (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0) - stick.y;
   const steer = Math.max(-1, Math.min(1, (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0) + stick.x));
   const nitro = (running || keys.ShiftLeft || keys.ShiftRight) && P.sta > 0.02 && gas > 0;
   P.sta = Math.max(0, Math.min(1, P.sta + dt * (nitro ? -0.45 : 0.12)));
@@ -5065,6 +5066,208 @@ AR_RULES.push(
   [/^Lap (\d+) of (\d+)$/, m => `اللفة ${m[1]} من ${m[2]}`], [/^Lap (\S+)  Place (\S+)  (\S+)$/, m => `لفة ${m[1]}  المركز ${m[2]}  ${m[3]}`], [/^(\d+) km\/h$/, m => `${m[1]} كم/س`],
   [/^GOAL for (Red|Blue)!$/, m => `جوووون للفريق ${m[1] === 'Red' ? 'الأحمر' : 'الأزرق'}!`], [/^(.*) has the bomb!$/, m => `القنبلة مع ${m[1]}!`], [/^Players left (\d+)  (\S+)$/, m => `فاضل ${m[1]}  ${m[2]}`],
   [/^(.*) wins!$/, m => `${m[1]} كسب!`]);
+translateNode(document.body);
+// ========== voice on a local room / hotspot: sent through the host's phone (never leaves your network) ==========
+// Direct voice links often cannot see a phone's own hotspot, so this uses the same path as the game.
+const STEPS = [7, 8, 9, 10, 11, 12, 13, 14, 16, 17, 19, 21, 23, 25, 28, 31, 34, 37, 41, 45, 50, 55, 60, 66, 73, 80, 88, 97, 107, 118, 130, 143, 157, 173, 190, 209, 230, 253, 279, 307, 337, 371, 408, 449, 494, 544, 598, 658, 724, 796, 876, 963, 1060, 1166, 1282, 1411, 1552, 1707, 1878, 2066, 2272, 2499, 2749, 3024, 3327, 3660, 4026, 4428, 4871, 5358, 5894, 6484, 7132, 7845, 8630, 9493, 10442, 11487, 12635, 13899, 15289, 16818, 18500, 20350, 22385, 24623, 27086, 29794, 32767];
+const MOVE = [-1, -1, -1, -1, 2, 4, 6, 8];
+function adpcmStep(s, code) {  // IMA ADPCM, 4 bits per sample
+  const step = STEPS[s.i];
+  let d = step >> 3; if (code & 4) d += step; if (code & 2) d += step >> 1; if (code & 1) d += step >> 2;
+  s.p = Math.max(-32768, Math.min(32767, s.p + (code & 8 ? -d : d)));
+  s.i = Math.max(0, Math.min(88, s.i + MOVE[code & 7]));
+}
+function packVoice(samples, s) {
+  const head = [s.p, s.i], out = new Uint8Array(samples.length >> 1);
+  for (let n = 0; n < out.length * 2; n++) {
+    const step = STEPS[s.i];
+    let diff = Math.max(-1, Math.min(1, samples[n])) * 32767 - s.p, code = 0;
+    if (diff < 0) { code = 8; diff = -diff; }
+    if (diff >= step) { code |= 4; diff -= step; } if (diff >= step >> 1) { code |= 2; diff -= step >> 1; } if (diff >= step >> 2) code |= 1;
+    adpcmStep(s, code); out[n >> 1] |= n & 1 ? code << 4 : code;
+  }
+  return [head[0], head[1], btoa(String.fromCharCode(...out))];
+}
+function unpackVoice([p, i, text]) {
+  const bytes = atob(String(text).slice(0, 4000)), out = new Float32Array(bytes.length * 2), s = { p: +p || 0, i: Math.max(0, Math.min(88, i | 0)) };
+  for (let n = 0; n < out.length; n++) { const b = bytes.charCodeAt(n >> 1); adpcmStep(s, n & 1 ? b >> 4 : b & 15); out[n] = s.p / 32768; }
+  return out;
+}
+function lanLink(id) {
+  const link = V.links[id] = { at: 0, call: { close() {} }, el: {} };
+  link.src = ac.createGain(); link.filter = ac.createBiquadFilter(); link.gain = ac.createGain(); link.wet = ac.createGain();
+  link.pan = ac.createStereoPanner ? ac.createStereoPanner() : ac.createGain(); link.meter = ac.createAnalyser(); link.meter.fftSize = 512;
+  link.filter.frequency.value = 12000; link.wet.gain.value = 0;
+  link.src.connect(link.meter); link.src.connect(link.filter); link.filter.connect(link.gain); link.gain.connect(link.pan);
+  link.pan.connect(V.out); link.pan.connect(link.wet); link.wet.connect(V.reverb);
+  return link;
+}
+function hearVoice(peerId, data) {
+  if (!net || !net.lan || !voiceStart() || !Array.isArray(data)) return;
+  const id = pidOf(peerId);
+  if (!net.players[id] || id === net.me) return;
+  const link = V.links[id] || lanLink(id), samples = unpackVoice(data);
+  if (!samples.length) return;
+  const buffer = ac.createBuffer(1, samples.length, 8000); buffer.getChannelData(0).set(samples);
+  const node = ac.createBufferSource(); node.buffer = buffer; node.connect(link.src);
+  if (link.at < ac.currentTime + 0.02 || link.at > ac.currentTime + 0.8) link.at = ac.currentTime + 0.12;
+  node.start(link.at); link.at += buffer.duration;
+  V.heard = (V.heard || 0) + 1;
+}
+function captureVoice(v) {
+  const src = ac.createMediaStreamSource(v.stream), proc = ac.createScriptProcessor(2048, 1, 1), mute = ac.createGain();
+  mute.gain.value = 0; src.connect(proc); proc.connect(mute); mute.connect(ac.destination);
+  const ratio = ac.sampleRate / 8000, state = { p: 0, i: 0 };
+  let rest = 0, sum = 0, count = 0, chunk = [], hang = 0;
+  proc.onaudioprocess = e => {
+    if (V !== v) { proc.onaudioprocess = null; proc.disconnect(); return; }
+    for (const x of e.inputBuffer.getChannelData(0)) {
+      sum += x; count++;
+      if (++rest >= ratio) { rest -= ratio; chunk.push(sum / count); sum = 0; count = 0; }
+    }
+    while (chunk.length >= 960) {  // 120 ms
+      const part = chunk.splice(0, 960), rms = Math.sqrt(part.reduce((a, x) => a + x * x, 0) / part.length);
+      if (rms > 0.008) hang = 5;
+      if (!micOn || !net || !net.lan || !net.peer.socket || hang-- <= 0) continue;
+      const voice = packVoice(part, state);
+      for (const id of Object.keys(net.players)) if (id !== net.me && !net.players[id].bot) net.peer.socket.send({ type: 'DATA', dst: peerOf(id), payload: { voice } });
+    }
+  };
+  v.proc = proc;
+}
+setInterval(() => { if (V && V.real && net && net.lan && !V.proc) captureVoice(V); }, 300);
+const directSync = voiceSync;
+voiceSync = function () {
+  if (!net || !net.lan) return directSync();
+  if (!net.players[net.me] || !voiceStart()) return;
+  for (const id of Object.keys(V.links)) if (!net.players[id]) unwire(id);
+};
+const directRetry = retryMic;
+retryMic = async function (v) {
+  if (!net || !net.lan) return directRetry(v);
+  try {
+    const s = await openMic();
+    if (V !== v) return s.getTracks().forEach(t => t.stop());
+    Object.assign(v, { real: true, stream: s, error: '', ready: Promise.resolve(s), meter: ac.createAnalyser() });
+    v.meter.fftSize = 512; ac.createMediaStreamSource(s).connect(v.meter); micOn = true; netMsg(''); drawMic();
+  } catch (e) { netMsg(`Microphone problem: ${micError(e)}. Tap the mic button to try again.`); }
+};
+// ========== phones: fewer, smaller buttons, only the ones the mode needs ==========
+$('otouch').insertAdjacentHTML('beforeend', '<button class="t" id="oWeapon"><span>swap</span></button><button class="t" id="oNade"><span>bomb</span></button>');
+tap('oWeapon', () => nextGun()); tap('oNade', () => nade());
+document.head.insertAdjacentHTML('beforeend', `<style>
+#otouch{--k:min(var(--b),17vh)}
+#otouch .t{width:var(--k);height:var(--k);right:calc(14px + var(--x)*var(--k) + env(safe-area-inset-right));bottom:calc(14px + var(--y)*var(--k))}
+body.lefty #otouch .t{right:auto;left:calc(14px + var(--x)*var(--k))}
+#otouch .t span{font-size:calc(var(--k)*.17)}
+body #otouch #oMenu,body #otouch #oMic,body #otouch #oPing{width:44px;height:44px;top:10px;bottom:auto;left:auto}
+body #otouch #oMenu{right:calc(10px + env(safe-area-inset-right))}
+body #otouch #oMic{right:calc(62px + env(safe-area-inset-right))}
+body #otouch #oPing{right:calc(114px + env(safe-area-inset-right))}
+body #otouch #oMic span,body #otouch #oPing span{font-size:10px}
+body.touch #ohud{right:10px;top:60px;font-size:11px;max-height:34vh;overflow:hidden}
+body.touch.online #msg{top:100px;padding:0 160px;font-size:14px}
+body.touch.online #funbar.arena{display:none!important}
+body.touch #funbar{top:auto;bottom:6px;gap:2px}body.touch #funbar button{padding:6px 4px;font-size:10px;min-width:44px}
+body.touch #radar{top:6px;bottom:auto;width:86px;height:86px}
+body.touch.online #info{font-size:11px;line-height:1.5;padding:4px 16px 6px 8px}
+body.touch.online .bar{width:110px;height:6px}
+body.touch #stick{width:min(120px,32vh);height:min(120px,32vh)}
+body.touch #knob{left:calc(50% - 23px);top:calc(50% - 23px)}
+@media(max-height:420px){
+ .screen{gap:4px 10px;padding:6px 10px}
+ .screen h1{font-size:11vh}.screen h2{font-size:7vh}
+ .screen button,#menu button{min-width:170px;padding:5px 10px;font-size:13px;letter-spacing:1px}
+ .screen label{font-size:12px}.screen p{font-size:11px}
+ .cards div{padding:3px 8px;font-size:11px}
+}
+</style>`);
+if (isTouch) document.body.classList.add('touch');
+const BUTTONS = ['oUse', 'oRun', 'oFire', 'oLight', 'oReload', 'oHeal', 'oPing', 'oMic', 'oWeapon', 'oNade'];
+function layoutFor() {
+  const mode = G && G.arena, mic = { oMic: [0, 0, 'mic'] };
+  if (!mode) return { ...mic, oPing: [0, 0, 'ping'], oRun: [0, 0, 'run'], oUse: [0, 1.12, 'use'], oFire: [1.12, 0, 'fire'], oLight: [1.12, 1.12, 'light'], oReload: [2.24, 0, 'load'], oHeal: [2.24, 1.12, 'heal'] };
+  if (mode === RACE) return { ...mic, oRun: [0, 0, 'nitro'] };
+  if (mode === BALL) return { ...mic, oFire: [0, 0, 'kick'], oRun: [1.12, 0, 'run'] };
+  if (mode === BOMB || zombie(net.me)) return { ...mic, oRun: [0, 0, 'run'] };
+  return { ...mic, oFire: [0, 0.2, 'fire'], oRun: [1.12, 0, 'run'], oReload: [0, 1.32, 'load'], oNade: [1.12, 1.12, 'bomb'], ...(mode === 7 ? {} : { oWeapon: [2.24, 0, 'swap'] }) };
+}
+let shownLayout = '';
+function placeButtons() {
+  const layout = layoutFor(), key = JSON.stringify(layout);
+  $('funbar').classList.toggle('arena', !!(G && G.arena));
+  if (key === shownLayout) return;
+  shownLayout = key;
+  for (const id of BUTTONS) {
+    const el = $(id), spot = layout[id];
+    el.style.display = spot ? '' : 'none';
+    if (!spot) continue;
+    el.style.setProperty('--x', spot[0]); el.style.setProperty('--y', spot[1]); el.querySelector('span').textContent = spot[2];
+    translateNode(el);
+  }
+}
+const phoneHud = drawOnlineHud;
+drawOnlineHud = function (dt, near, dist) { phoneHud(dt, near, dist); placeButtons(); };
+// the two modes that need other players are not offered in a bots room
+const phoneLobby = drawLobby;
+drawLobby = function () {
+  if (net) for (const o of $('omode').options) o.hidden = o.disabled = !!net.solo && (o.value === '0' || o.value === '1');
+  phoneLobby();
+};
+Object.assign(AR, { 'swap': 'سلاح', 'bomb': 'قنبلة', 'kick': 'شوط', 'nitro': 'نيترو' });
+// ========== internet play: your own TURN relay, for networks that block direct links ==========
+const readJson = k => { try { return JSON.parse(localStorage.getItem(k)) || null; } catch (e) { return null; } };
+$('onlineBack').insertAdjacentHTML('beforebegin', `<button id="turnBtn">Internet setup (TURN)</button>
+<div id="turnBox" style="display:none;flex-direction:column;gap:6px;align-items:center;flex:0 0 100%">
+<p>Type the details from your own TURN account. Do the same on every phone.</p>
+<label>Server<input id="turnUrl" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="host:port" style="direction:ltr"></label>
+<label>Username<input id="turnUser" autocomplete="off" autocapitalize="off" spellcheck="false" style="direction:ltr"></label>
+<label>Password<input id="turnPass" autocomplete="off" autocapitalize="off" spellcheck="false" style="direction:ltr"></label>
+<button id="turnSave">Save and test</button><p id="turnOut"></p></div>`);
+function turnServers({ url, user, pass }) {
+  const bare = url.replace(/^turns?:/, ''), secure = /^turns:/.test(url), scheme = secure ? 'turns:' : 'turn:';
+  const urls = bare.includes('?') || secure ? [scheme + bare] : [scheme + bare, scheme + bare + '?transport=tcp'];
+  return { urls, username: user, credential: pass };
+}
+// true when the relay really hands out an address with these details
+function testTurn(server) {
+  return new Promise(done => {
+    let pc;
+    const finish = ok => { done(ok); if (pc) pc.close(); pc = null; };
+    try {
+      pc = new RTCPeerConnection({ iceServers: [server], iceTransportPolicy: 'relay' });
+      pc.onicecandidate = e => { if (e.candidate && / typ relay/.test(e.candidate.candidate)) finish(true); };
+      pc.createDataChannel('t');
+      pc.createOffer().then(o => pc.setLocalDescription(o)).catch(() => finish(false));
+    } catch (e) { finish(false); }
+    setTimeout(() => finish(false), 9000);
+  });
+}
+$('turnBtn').onclick = () => { $('turnBox').style.display = $('turnBox').style.display === 'none' ? 'flex' : 'none'; };
+$('turnSave').onclick = async () => {
+  const turn = { url: $('turnUrl').value.trim(), user: $('turnUser').value.trim(), pass: $('turnPass').value.trim() };
+  const peer = readJson('rs_peer') || {};
+  if (!turn.url) {
+    delete peer.config; store('rs_peer', JSON.stringify(peer)); store('rs_turn', 'null');
+    return $('turnOut').textContent = 'TURN removed.';
+  }
+  const server = turnServers(turn);
+  peer.config = { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }, server] };
+  store('rs_peer', JSON.stringify(peer)); store('rs_turn', JSON.stringify(turn));
+  $('turnOut').textContent = 'Testing...';
+  $('turnOut').textContent = await testTurn(server) ? 'TURN works. You can now play over the internet.' : 'TURN did not answer. Check the server, username and password.';
+};
+// the owner's free account, so phones need no typing; a saved (or removed) setting wins
+const builtIn = { url: 'free.expressturn.com:3478', user: '000000002113840192', pass: 'b13TQieufXE/sGUibYH+lFYkyOo=' };
+let untouched = false;
+try { untouched = localStorage.getItem('rs_turn') === null; } catch (e) {}
+if (untouched) {
+  const peer = readJson('rs_peer') || {};
+  if (!peer.config) { peer.config = { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }, turnServers(builtIn)] }; store('rs_peer', JSON.stringify(peer)); }
+}
+const saved = untouched ? builtIn : readJson('rs_turn');
+if (saved) { $('turnUrl').value = saved.url; $('turnUser').value = saved.user; $('turnPass').value = saved.pass; }
+Object.assign(AR, { 'Internet setup (TURN)': 'إعداد الأونلاين (TURN)', 'Type the details from your own TURN account. Do the same on every phone.': 'اكتب بيانات حسابك في سيرفر TURN. اعمل كده على كل موبايل.', 'Server': 'السيرفر', 'Username': 'اسم المستخدم', 'Password': 'الباسورد', 'Save and test': 'احفظ وجرّب', 'TURN removed.': 'اتمسحت بيانات TURN.', 'TURN works. You can now play over the internet.': 'السيرفر شغال. تقدروا تلعبوا أونلاين دلوقتي.', 'TURN did not answer. Check the server, username and password.': 'السيرفر ماردش. راجع العنوان والاسم والباسورد.' });
 translateNode(document.body);
 applyVolume(); applyLayout();
 applySkins();
